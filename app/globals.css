@@ -128,3 +128,20 @@
     @apply font-sans;
   }
 }
+
+/* Tiptap editor content styles */
+.tiptap-content {
+  h1 { @apply text-2xl font-bold mt-4 mb-2; }
+  h2 { @apply text-xl font-semibold mt-3 mb-2; }
+  h3 { @apply text-lg font-semibold mt-2 mb-1; }
+  p { @apply my-1 leading-relaxed; }
+  ul { @apply list-disc pl-6 my-2 space-y-1; }
+  ol { @apply list-decimal pl-6 my-2 space-y-1; }
+  strong { @apply font-bold; }
+  em { @apply italic; }
+  u { @apply underline; }
+  p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    @apply text-muted-foreground float-left h-0 pointer-events-none;
+  }
+}

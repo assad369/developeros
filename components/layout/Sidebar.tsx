@@ -17,6 +17,7 @@ import {
   PenLine,
   BarChart3,
   Zap,
+  FileText,
 } from 'lucide-react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
@@ -32,6 +33,7 @@ const navItems = [
   { href: '/dashboard/portfolio', icon: Code2, label: 'Portfolio' },
   { href: '/dashboard/skills', icon: TrendingUp, label: 'Skills' },
   { href: '/dashboard/reflections', icon: PenLine, label: 'Reflections' },
+  { href: '/dashboard/notes', icon: FileText, label: 'Notes' },
   { href: '/dashboard/analytics', icon: BarChart3, label: 'Analytics' },
 ]
 
