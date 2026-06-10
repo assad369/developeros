@@ -52,9 +52,10 @@ PENDING TASKS (sample):
 ${tasks.filter((t) => t.status === 'todo').slice(0, 5).map((t) => `- ${t.title} (${t.priority})`).join('\n') || 'No pending tasks'}
 `
 
-    const anthropicStream = anthropic.messages.stream({
+    const stream = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 1024,
+      stream: true,
       system: `You are a personal productivity coach for a software developer. Analyze their recent activity and provide concise, actionable advice in 3 sections:
 
 1. **Daily Summary** - Brief summary of their recent productivity
@@ -73,15 +74,14 @@ Be encouraging but honest. Keep the response under 400 words. Use markdown forma
     const readableStream = new ReadableStream({
       async start(controller) {
         try {
-          for await (const chunk of anthropicStream) {
-            if (chunk.type === 'content_block_delta' && chunk.delta.type === 'text_delta') {
-              controller.enqueue(new TextEncoder().encode(chunk.delta.text))
+          for await (const event of stream) {
+            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+              controller.enqueue(new TextEncoder().encode(event.delta.text))
             }
           }
+          controller.close()
         } catch (err) {
           controller.error(err)
-        } finally {
-          controller.close()
         }
       },
     })
