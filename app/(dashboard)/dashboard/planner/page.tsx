@@ -22,7 +22,7 @@ export default async function PlannerPage() {
   const tomorrowStr = format(tomorrow, 'yyyy-MM-dd')
 
   const [todayTasks, overdueTasks, upcomingTasks, activeGoals, todayLearning] = await Promise.all([
-    Task.find({ userId, status: { $ne: 'completed' }, dueDate: { $gte: new Date(today), $lt: tomorrow } }).sort({ priority: -1 }).lean(),
+    Task.find({ userId, status: { $ne: 'completed' }, dueDate: { $gte: new Date(today), $lt: tomorrow } }).sort({ scheduledStart: 1, priority: -1 }).lean(),
     Task.find({ userId, status: { $ne: 'completed' }, dueDate: { $lt: new Date(today) } }).sort({ dueDate: 1 }).limit(5).lean(),
     Task.find({ userId, status: 'todo', dueDate: { $gte: tomorrow, $lt: addDays(tomorrow, 7) } }).sort({ dueDate: 1, priority: -1 }).limit(8).lean(),
     Goal.find({ userId, status: { $in: ['not_started', 'in_progress'] } }).sort({ priority: -1 }).limit(3).lean(),
@@ -75,7 +75,16 @@ export default async function PlannerPage() {
                   <li key={String(t._id)} className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <CheckSquare className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      <span className="text-sm truncate">{t.title}</span>
+                      <div className="min-w-0">
+                        <span className="text-sm truncate block">{t.title}</span>
+                        {t.scheduledStart && (
+                          <span className="flex items-center gap-0.5 text-xs text-primary">
+                            <Clock className="h-3 w-3" />
+                            {format(new Date(t.scheduledStart), 'h:mm a')}
+                            {t.scheduledEnd && ` – ${format(new Date(t.scheduledEnd), 'h:mm a')}`}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium capitalize ${priorityColors[t.priority]}`}>
                       {t.priority}

@@ -17,9 +17,30 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   ChevronRight, Target, Flag, FolderOpen, CheckSquare, Plus, Pencil, Trash2,
-  Loader2, Play, Square, Pause, ChevronDown, ChevronUp, Clock, Tag,
+  Loader2, Play, Square, Pause, ChevronDown, ChevronUp, Clock, Tag, CalendarClock,
 } from 'lucide-react'
+import { format } from 'date-fns'
 import Link from 'next/link'
+
+// Convert an ISO date string to the `YYYY-MM-DDTHH:mm` format a datetime-local input expects.
+const toLocalDateTime = (iso?: string) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : format(d, "yyyy-MM-dd'T'HH:mm")
+}
+
+// Format a scheduled time block for display, e.g. "Jun 11, 2:00 PM – 3:30 PM".
+const formatTimeBlock = (start?: string, end?: string) => {
+  if (!start) return null
+  const s = new Date(start)
+  if (Number.isNaN(s.getTime())) return null
+  const startLabel = format(s, 'MMM d, h:mm a')
+  if (!end) return startLabel
+  const e = new Date(end)
+  if (Number.isNaN(e.getTime())) return startLabel
+  const sameDay = s.toDateString() === e.toDateString()
+  return `${startLabel} – ${format(e, sameDay ? 'h:mm a' : 'MMM d, h:mm a')}`
+}
 import { milestoneSchema, projectSchema, type MilestoneInput, type ProjectInput } from '@/lib/validations/goal'
 import { taskSchema, type TaskInput } from '@/lib/validations/task'
 
@@ -71,6 +92,8 @@ interface Task {
   estimatedMinutes?: number
   actualMinutes: number
   dueDate?: string
+  scheduledStart?: string
+  scheduledEnd?: string
   timerRunning: boolean
   timerStartedAt?: string
   subtasks: Subtask[]
@@ -236,11 +259,15 @@ function TaskForm({ projectId, task, onSuccess }: { projectId: string; task?: Ta
   const form = useForm<TaskInput>({
     resolver: zodResolver(taskSchema),
     defaultValues: task
-      ? { projectId, title: task.title, description: task.description ?? '', priority: task.priority as TaskInput['priority'], status: task.status as TaskInput['status'], dueDate: task.dueDate ?? '', estimatedMinutes: task.estimatedMinutes, notes: task.notes ?? '', tags: task.tags, subtasks: task.subtasks }
-      : { projectId, title: '', description: '', priority: 'medium', status: 'todo', dueDate: '', tags: [], subtasks: [] },
+      ? { projectId, title: task.title, description: task.description ?? '', priority: task.priority as TaskInput['priority'], status: task.status as TaskInput['status'], dueDate: task.dueDate ?? '', scheduledStart: toLocalDateTime(task.scheduledStart), scheduledEnd: toLocalDateTime(task.scheduledEnd), estimatedMinutes: task.estimatedMinutes, notes: task.notes ?? '', tags: task.tags, subtasks: task.subtasks }
+      : { projectId, title: '', description: '', priority: 'medium', status: 'todo', dueDate: '', scheduledStart: '', scheduledEnd: '', tags: [], subtasks: [] },
   })
 
   async function onSubmit(data: TaskInput) {
+    if (data.scheduledStart && data.scheduledEnd && new Date(data.scheduledEnd) <= new Date(data.scheduledStart)) {
+      form.setError('scheduledEnd', { message: 'End time must be after the start time' })
+      return
+    }
     setLoading(true)
     const tags = tagsInput.split(',').map((t) => t.trim()).filter(Boolean)
     const subtasks = subtasksInput.split('\n').map((t) => t.trim()).filter(Boolean).map((title) => ({ title, completed: false }))
@@ -302,6 +329,12 @@ function TaskForm({ projectId, task, onSuccess }: { projectId: string; task?: Ta
           )} />
           <FormField control={form.control} name="estimatedMinutes" render={({ field }) => (
             <FormItem><FormLabel>Estimated (min)</FormLabel><FormControl><Input type="number" min={1} placeholder="60" {...field} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)} /></FormControl></FormItem>
+          )} />
+          <FormField control={form.control} name="scheduledStart" render={({ field }) => (
+            <FormItem><FormLabel>Block start</FormLabel><FormControl><Input type="datetime-local" {...field} /></FormControl></FormItem>
+          )} />
+          <FormField control={form.control} name="scheduledEnd" render={({ field }) => (
+            <FormItem><FormLabel>Block end</FormLabel><FormControl><Input type="datetime-local" {...field} /></FormControl><FormMessage /></FormItem>
           )} />
         </div>
         <div className="space-y-1">
@@ -383,6 +416,7 @@ function TaskCard({ task, onUpdate }: { task: Task; onUpdate: () => void }) {
 
   const completedSubtasks = task.subtasks.filter((s) => s.completed).length
   const totalTime = task.actualMinutes + (task.timerRunning ? elapsed : 0)
+  const timeBlock = formatTimeBlock(task.scheduledStart, task.scheduledEnd)
 
   return (
     <div className="rounded-lg border border-border bg-card p-3 space-y-2">
@@ -410,6 +444,11 @@ function TaskCard({ task, onUpdate }: { task: Task; onUpdate: () => void }) {
             )}
             {task.dueDate && (
               <span className="text-xs text-muted-foreground">Due {new Date(task.dueDate).toLocaleDateString()}</span>
+            )}
+            {timeBlock && (
+              <span className="flex items-center gap-0.5 text-xs text-primary">
+                <CalendarClock className="h-3 w-3" />{timeBlock}
+              </span>
             )}
             {task.tags.length > 0 && (
               <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
